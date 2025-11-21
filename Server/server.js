@@ -1,3 +1,4 @@
+// server.js
 require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
@@ -6,19 +7,31 @@ const jwt = require('jsonwebtoken');
 const cors = require('cors');
 
 const app = express();
-app.use(cors());
+
+// Middleware
 app.use(express.json());
 
-console.log("Mongo URI:", process.env.MONGO_URI);
+// Allow requests only from your frontend (replace with your deployed frontend URL)
+const allowedOrigins = [process.env.FRONTEND_URL || 'http://localhost:5173'];
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true,
+}));
 
-// MongoDB connection
+// Debug: Check environment variables
+console.log("Mongo URI:", process.env.MONGO_URI);
+console.log("Frontend URL:", process.env.FRONTEND_URL);
+
+// Connect to MongoDB
 mongoose.connect(process.env.MONGO_URI)
   .then(() => console.log("✅ MongoDB Connected"))
   .catch(err => console.error("❌ MongoDB Connection Error:", err));
 
+// MongoDB events
 const db = mongoose.connection;
 db.on('connected', () => console.log("✅ MongoDB connection established."));
 db.on('error', (err) => console.error("❌ MongoDB error:", err));
+db.on('disconnected', () => console.log("⚠️ MongoDB disconnected."));
 
 // User Schema
 const userSchema = new mongoose.Schema({
@@ -42,6 +55,7 @@ app.post('/register', async (req, res) => {
 
     res.status(201).send("User registered successfully!");
   } catch (err) {
+    console.error("Error in /register:", err);
     res.status(500).send("Server error");
   }
 });
@@ -61,6 +75,7 @@ app.post('/login', async (req, res) => {
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
     res.json({ token });
   } catch (err) {
+    console.error("Error in /login:", err);
     res.status(500).send("Server error");
   }
 });
@@ -79,10 +94,11 @@ const authMiddleware = (req, res, next) => {
   }
 };
 
-// Protected dashboard
+// Protected dashboard route
 app.get("/dashboard", authMiddleware, (req, res) => {
   res.send({ message: `Welcome, your user ID is ${req.user.id}` });
 });
 
-const PORT = 5000;
+// Dynamic port for online deployment
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
